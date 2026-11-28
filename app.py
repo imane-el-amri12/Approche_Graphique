@@ -3,6 +3,65 @@ import pulp
 import numpy as np
 import matplotlib.pyplot as plt
 
+def calculer_sommets(contraintes):
+
+    lignes = [(1, 0, 0), (0, 1, 0)]
+
+    for a, b, signe, d in contraintes:
+        lignes.append((a, b, d))
+
+    sommets = []
+
+    for i in range(len(lignes)):
+
+        for j in range(i + 1, len(lignes)):
+
+            a1, b1, d1 = lignes[i]
+            a2, b2, d2 = lignes[j]
+
+            determinant = a1*b2 - a2*b1
+
+            if abs(determinant) > 1e-9:
+
+                x = (d1*b2 - d2*b1) / determinant
+                y = (a1*d2 - a2*d1) / determinant
+
+                if x >= -1e-9 and y >= -1e-9:
+
+                    valide = True
+
+                    for a, b, signe, d in contraintes:
+
+                        valeur = a*x + b*y
+
+                        if signe == "<=" and valeur > d + 1e-9:
+                            valide = False
+
+                        elif signe == ">=" and valeur < d - 1e-9:
+                            valide = False
+
+                        elif signe == "=" and abs(valeur-d) > 1e-9:
+                            valide = False
+
+                    if valide:
+                        sommets.append((max(0, x), max(0, y)))
+
+    sommets_uniques = []
+
+    for point in sommets:
+
+        existe = False
+
+        for autre in sommets_uniques:
+
+            if abs(point[0]-autre[0]) < 1e-7 and abs(point[1]-autre[1]) < 1e-7:
+                existe = True
+
+        if not existe:
+            sommets_uniques.append(point)
+
+    return sommets_uniques
+
 st.set_page_config(page_title="Approche Graphique", layout="wide")
 
 st.title("Résolution graphique d'un problème de programmation linéaire")
@@ -127,6 +186,30 @@ if st.button("Résoudre le problème"):
             col1.metric("Valeur de x", f"{xv:.4f}")
             col2.metric("Valeur de y", f"{yv:.4f}")
             col3.metric("Valeur optimale Z", f"{zv:.4f}")
+
+# Calcul des sommets
+st.header("4. Sommets de la région réalisable")
+
+sommets = calculer_sommets(contraintes)
+
+if sommets:
+
+    tableau = []
+
+    for xs, ys in sommets:
+
+        z = c1*xs + c2*ys
+
+        tableau.append({
+            "x": round(xs, 4),
+            "y": round(ys, 4),
+            "Z": round(z, 4)
+        })
+
+    st.dataframe(tableau, use_container_width=True)
+
+else:
+    st.warning("Aucun sommet réalisable trouvé.")
 
             # 4. Graphique
             st.header("4. Représentation graphique")
