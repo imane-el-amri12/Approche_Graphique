@@ -5,7 +5,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 
-# Fonction pour calculer les sommets de la région réalisable
+# Fonction pour calculer les sommets (2 variables uniquement)
 def calculer_sommets(contraintes):
 
     lignes = [(1, 0, 0), (0, 1, 0)]
@@ -74,8 +74,8 @@ st.set_page_config(
     layout="wide"
 )
 
-st.title("Résolution graphique d'un problème de programmation linéaire")
-st.write("Application de résolution des problèmes PL à deux variables.")
+st.title("Résolution d'un problème de programmation linéaire")
+st.write("Application de résolution des problèmes de PL.")
 
 
 # 1. Fonction objectif
@@ -86,18 +86,50 @@ type_opt = st.selectbox(
     ["Maximisation", "Minimisation"]
 )
 
-col1, col2 = st.columns(2)
+# Choix du nombre de variables
+nb_variables = st.number_input(
+    "Nombre de variables",
+    min_value=2,
+    max_value=8,
+    value=2,
+    step=1
+)
 
-with col1:
-    c1 = st.number_input("Coefficient de x", value=3.0)
+# Noms des variables
+noms_variables = ["x", "y", "z", "w", "u", "v", "t", "p"]
 
-with col2:
-    c2 = st.number_input("Coefficient de y", value=2.0)
+variables = noms_variables[:int(nb_variables)]
 
-st.write(f"Z = {c1}x + {c2}y")
+# Saisie des coefficients de la fonction objectif
+coefficients = []
+
+st.subheader("Coefficients de la fonction objectif")
+
+colonnes = st.columns(int(nb_variables))
+
+for i in range(int(nb_variables)):
+
+    with colonnes[i]:
+
+        coefficient = st.number_input(
+            f"Coefficient de {variables[i]}",
+            value=float([3, 2, 5, 1, 1, 1, 1, 1][i]),
+            key=f"objectif_{i}"
+        )
+
+        coefficients.append(coefficient)
+
+# Affichage de la fonction objectif
+termes = []
+
+for i in range(int(nb_variables)):
+    termes.append(f"({coefficients[i]}){variables[i]}")
+
+st.write("**Fonction objectif :**")
+st.latex("Z = " + " + ".join(termes))
 
 
-# 2. Nombre de contraintes
+# 2. Contraintes
 st.header("2. Contraintes")
 
 n = st.number_input(
@@ -114,37 +146,42 @@ for i in range(int(n)):
 
     st.subheader(f"Contrainte {i + 1}")
 
-    col1, col2, col3, col4 = st.columns(4)
+    colonnes = st.columns(int(nb_variables) + 2)
 
-    with col1:
-        a = st.number_input(
-            "Coefficient x",
-            value=float([1, 2, 1][i] if i < 3 else 1),
-            key=f"a{i}"
-        )
+    coeffs_contrainte = []
 
-    with col2:
-        b = st.number_input(
-            "Coefficient y",
-            value=float([1, 1, 2][i] if i < 3 else 1),
-            key=f"b{i}"
-        )
+    # Saisie des coefficients
+    for j in range(int(nb_variables)):
 
-    with col3:
+        with colonnes[j]:
+
+            a = st.number_input(
+                f"Coeff. {variables[j]}",
+                value=float([1, 1, 2, 1, 1, 1, 1, 1][j]),
+                key=f"contrainte_{i}_{j}"
+            )
+
+            coeffs_contrainte.append(a)
+
+    # Signe de la contrainte
+    with colonnes[int(nb_variables)]:
+
         signe = st.selectbox(
             "Signe",
             ["<=", ">=", "="],
-            key=f"s{i}"
+            key=f"signe_{i}"
         )
 
-    with col4:
+    # Second membre
+    with colonnes[int(nb_variables) + 1]:
+
         d = st.number_input(
             "Second membre",
-            value=float([4, 6, 6][i] if i < 3 else 5),
-            key=f"d{i}"
+            value=float([4, 6, 6, 5, 5, 5, 5, 5][i]),
+            key=f"second_membre_{i}"
         )
 
-    contraintes.append((a, b, signe, d))
+    contraintes.append((coeffs_contrainte, signe, d))
 
 
 # 3. Résolution
@@ -152,8 +189,9 @@ st.header("3. Résolution")
 
 if st.button("Résoudre le problème"):
 
-    # Vérification des coefficients
-    if all(a == 0 and b == 0 for a, b, signe, d in contraintes):
+    # Vérification des contraintes
+    if all(all(a == 0 for a in coeffs)
+           for coeffs, signe, d in contraintes):
 
         st.error(
             "Chaque contrainte doit avoir au moins un coefficient non nul."
@@ -167,17 +205,31 @@ if st.button("Résoudre le problème"):
         else:
             prob = pulp.LpProblem("PL", pulp.LpMinimize)
 
-        # Variables de décision
-        x = pulp.LpVariable("x", lowBound=0)
-        y = pulp.LpVariable("y", lowBound=0)
+        # Création des variables de décision
+        variables_pulp = {}
+
+        for nom in variables:
+
+            variables_pulp[nom] = pulp.LpVariable(
+                nom,
+                lowBound=0
+            )
 
         # Fonction objectif
-        prob += c1 * x + c2 * y
+        expression_objectif = pulp.lpSum(
+            coefficients[i] * variables_pulp[variables[i]]
+            for i in range(int(nb_variables))
+        )
+
+        prob += expression_objectif
 
         # Ajout des contraintes
-        for a, b, signe, d in contraintes:
+        for coeffs, signe, d in contraintes:
 
-            expression = a * x + b * y
+            expression = pulp.lpSum(
+                coeffs[j] * variables_pulp[variables[j]]
+                for j in range(int(nb_variables))
+            )
 
             if signe == "<=":
                 prob += expression <= d
@@ -198,159 +250,208 @@ if st.button("Résoudre le problème"):
 
         if statut == "Optimal":
 
-            xv = pulp.value(x)
-            yv = pulp.value(y)
-            zv = pulp.value(prob.objective)
+            # Récupération des valeurs optimales
+            valeurs_optimales = {}
 
-            # Affichage de la solution optimale
-            col1, col2, col3 = st.columns(3)
+            for nom in variables:
 
-            col1.metric("Valeur de x", f"{xv:.4f}")
-            col2.metric("Valeur de y", f"{yv:.4f}")
-            col3.metric("Valeur optimale Z", f"{zv:.4f}")
-
-            # 4. Calcul des sommets
-            st.header("4. Sommets de la région réalisable")
-
-            sommets = calculer_sommets(contraintes)
-
-            if sommets:
-
-                tableau = []
-
-                for xs, ys in sommets:
-
-                    z = c1 * xs + c2 * ys
-
-                    tableau.append({
-                        "x": round(xs, 4),
-                        "y": round(ys, 4),
-                        "Z": round(z, 4)
-                    })
-
-                st.dataframe(
-                    tableau,
-                    use_container_width=True
+                valeurs_optimales[nom] = pulp.value(
+                    variables_pulp[nom]
                 )
 
-            else:
-                st.warning("Aucun sommet réalisable trouvé.")
+            valeur_z = pulp.value(prob.objective)
 
-            # 5. Représentation graphique
-            st.header("5. Représentation graphique")
+            # Affichage des résultats
+            st.subheader("Solution optimale")
 
-            # Détermination des limites du graphique
-            valeurs = [xv, yv]
+            colonnes = st.columns(int(nb_variables) + 1)
 
-            for xs, ys in sommets:
-                valeurs.extend([xs, ys])
+            for i, nom in enumerate(variables):
 
-            limite = max(10, 1.5 * max(valeurs))
+                colonnes[i].metric(
+                    f"Valeur de {nom}",
+                    f"{valeurs_optimales[nom]:.4f}"
+                )
 
-            X, Y = np.meshgrid(
-                np.linspace(0, limite, 300),
-                np.linspace(0, limite, 300)
+            colonnes[int(nb_variables)].metric(
+                "Valeur optimale Z",
+                f"{valeur_z:.4f}"
             )
 
-            # Détermination de la région réalisable
-            zone = (X >= 0) & (Y >= 0)
+            # Vérification des contraintes
+            st.header("4. Vérification des contraintes")
 
-            for a, b, signe, d in contraintes:
+            for i, (coeffs, signe, d) in enumerate(contraintes):
 
-                expression = a * X + b * Y
-
-                if signe == "<=":
-                    zone &= expression <= d + 1e-9
-
-                elif signe == ">=":
-                    zone &= expression >= d - 1e-9
-
-                else:
-                    zone &= np.abs(expression - d) < 0.03
-
-            # Création du graphique
-            fig, ax = plt.subplots(figsize=(9, 6))
-
-            if any(signe != "=" for a, b, signe, d in contraintes):
-
-                ax.contourf(
-                    X,
-                    Y,
-                    zone.astype(int),
-                    levels=[0.5, 1.5],
-                    alpha=0.3
+                gauche = sum(
+                    coeffs[j] * valeurs_optimales[variables[j]]
+                    for j in range(int(nb_variables))
                 )
-
-            couleurs = [
-                "blue", "green", "orange", "purple",
-                "brown", "cyan", "magenta", "gray"
-            ]
-
-            xx = np.linspace(0, limite, 300)
-
-            # Tracé des contraintes
-            for i, (a, b, signe, d) in enumerate(contraintes):
-
-                if b != 0:
-
-                    yy = (d - a * xx) / b
-
-                    ax.plot(
-                        xx,
-                        yy,
-                        color=couleurs[i],
-                        label=f"Contrainte {i + 1}"
-                    )
-
-                elif a != 0:
-
-                    ax.axvline(
-                        d / a,
-                        color=couleurs[i],
-                        label=f"Contrainte {i + 1}"
-                    )
-
-            # Affichage des sommets
-            for xs, ys in sommets:
-
-                ax.scatter(xs, ys, color="green", s=40)
-                ax.annotate(
-                    f"({xs:.2f}, {ys:.2f})",
-                    (xs, ys),
-                    xytext=(5, 5),
-                    textcoords="offset points"
-                )
-
-            # Solution optimale
-            ax.scatter(
-                xv,
-                yv,
-                color="red",
-                s=100,
-                label="Solution optimale",
-                zorder=5
-            )
-
-            ax.set_xlim(0, limite)
-            ax.set_ylim(0, limite)
-            ax.set_xlabel("x")
-            ax.set_ylabel("y")
-            ax.set_title("Région réalisable et solution optimale")
-            ax.grid()
-            ax.legend()
-
-            st.pyplot(fig)
-
-            # 6. Vérification des contraintes
-            st.header("6. Vérification des contraintes")
-
-            for i, (a, b, signe, d) in enumerate(contraintes):
-
-                gauche = a * xv + b * yv
 
                 st.write(
                     f"Contrainte {i + 1} : "
                     f"{gauche:.4f} {signe} {d:.4f}"
+                )
+
+            # Graphique et sommets pour deux variables
+            if int(nb_variables) == 2:
+
+                st.header("5. Sommets de la région réalisable")
+
+                # Conversion au format utilisé par calculer_sommets
+                contraintes_2d = []
+
+                for coeffs, signe, d in contraintes:
+
+                    contraintes_2d.append(
+                        (coeffs[0], coeffs[1], signe, d)
+                    )
+
+                sommets = calculer_sommets(contraintes_2d)
+
+                if sommets:
+
+                    tableau = []
+
+                    for xs, ys in sommets:
+
+                        z = coefficients[0] * xs + coefficients[1] * ys
+
+                        tableau.append({
+                            "x": round(xs, 4),
+                            "y": round(ys, 4),
+                            "Z": round(z, 4)
+                        })
+
+                    st.dataframe(
+                        tableau,
+                        use_container_width=True
+                    )
+
+                else:
+                    st.warning("Aucun sommet réalisable trouvé.")
+
+                # Représentation graphique
+                st.header("6. Représentation graphique")
+
+                valeurs = [
+                    valeurs_optimales["x"],
+                    valeurs_optimales["y"]
+                ]
+
+                for xs, ys in sommets:
+                    valeurs.extend([xs, ys])
+
+                limite = max(10, 1.5 * max(valeurs))
+
+                X, Y = np.meshgrid(
+                    np.linspace(0, limite, 300),
+                    np.linspace(0, limite, 300)
+                )
+
+                # Région réalisable
+                zone = (X >= 0) & (Y >= 0)
+
+                for a, b, signe, d in contraintes_2d:
+
+                    expression = a * X + b * Y
+
+                    if signe == "<=":
+                        zone &= expression <= d + 1e-9
+
+                    elif signe == ">=":
+                        zone &= expression >= d - 1e-9
+
+                    else:
+                        zone &= np.abs(expression - d) < 0.03
+
+                # Création du graphique
+                fig, ax = plt.subplots(figsize=(9, 6))
+
+                if any(signe != "="
+                       for coeffs, signe, d in contraintes):
+
+                    ax.contourf(
+                        X,
+                        Y,
+                        zone.astype(int),
+                        levels=[0.5, 1.5],
+                        alpha=0.3
+                    )
+
+                couleurs = [
+                    "blue", "green", "orange", "purple",
+                    "brown", "cyan", "magenta", "gray"
+                ]
+
+                xx = np.linspace(0, limite, 300)
+
+                # Tracé des contraintes
+                for i, (a, b, signe, d) in enumerate(contraintes_2d):
+
+                    if b != 0:
+
+                        yy = (d - a * xx) / b
+
+                        ax.plot(
+                            xx,
+                            yy,
+                            color=couleurs[i],
+                            label=f"Contrainte {i + 1}"
+                        )
+
+                    elif a != 0:
+
+                        ax.axvline(
+                            d / a,
+                            color=couleurs[i],
+                            label=f"Contrainte {i + 1}"
+                        )
+
+                # Affichage des sommets
+                for xs, ys in sommets:
+
+                    ax.scatter(xs, ys, color="green", s=40)
+
+                    ax.annotate(
+                        f"({xs:.2f}, {ys:.2f})",
+                        (xs, ys),
+                        xytext=(5, 5),
+                        textcoords="offset points"
+                    )
+
+                # Solution optimale
+                xv = valeurs_optimales["x"]
+                yv = valeurs_optimales["y"]
+
+                ax.scatter(
+                    xv,
+                    yv,
+                    color="red",
+                    s=100,
+                    label="Solution optimale",
+                    zorder=5
+                )
+
+                ax.set_xlim(0, limite)
+                ax.set_ylim(0, limite)
+                ax.set_xlabel("x")
+                ax.set_ylabel("y")
+                ax.set_title(
+                    "Région réalisable et solution optimale"
+                )
+                ax.grid()
+                ax.legend()
+
+                st.pyplot(fig)
+
+            else:
+
+                st.info(
+                    "Le graphique et le calcul des sommets sont "
+                    "disponibles uniquement pour deux variables. "
+                    "La résolution numérique fonctionne avec "
+                    "plusieurs variables."
                 )
 
         else:
@@ -359,3 +460,5 @@ if st.button("Résoudre le problème"):
                 "Le problème ne possède pas de solution optimale finie. "
                 "Vérifiez les contraintes."
             )
+
+    
