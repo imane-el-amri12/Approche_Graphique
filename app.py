@@ -1,3 +1,4 @@
+
 import streamlit as st
 import pulp
 import numpy as np
@@ -10,11 +11,11 @@ from itertools import combinations
 
 st.set_page_config(
     page_title="Approche Graphique - PL",
-    page_icon="📊",
+    page_icon="📈",
     layout="wide"
 )
 
-st.title("📊 Résolution graphique d'un problème de programmation linéaire")
+st.title("📈 Résolution graphique d'un problème de programmation linéaire")
 
 st.markdown("""
 Bienvenue dans notre application de résolution des problèmes
@@ -74,6 +75,7 @@ def calculer_sommets(contraintes):
                 valide = False
 
         if valide:
+
             point = (max(0, x), max(0, y))
 
             if not any(
@@ -122,7 +124,7 @@ def verifier_contraintes(x, y, contraintes):
 # 1. FONCTION OBJECTIF
 # ==========================================
 
-st.header("1. Définition de la fonction objectif")
+st.header("🎯 1. Définition de la fonction objectif")
 
 type_optimisation = st.radio(
     "Choisir le type d'optimisation :",
@@ -156,7 +158,7 @@ st.divider()
 # 2. CONTRAINTES
 # ==========================================
 
-st.header("2. Saisie des contraintes")
+st.header("📋 2. Saisie des contraintes")
 
 nombre = st.number_input(
     "Nombre de contraintes :",
@@ -209,10 +211,10 @@ st.caption("Les variables x et y sont supposées positives ou nulles.")
 st.divider()
 
 # ==========================================
-# 3. PARAMETRES DU GRAPHIQUE
+# 3. PARAMÈTRES DU GRAPHIQUE
 # ==========================================
 
-st.header("3. Paramètres du graphique")
+st.header("📐 3. Paramètres du graphique")
 
 limite = st.number_input(
     "Limite des axes :",
@@ -223,12 +225,12 @@ limite = st.number_input(
 )
 
 # ==========================================
-# 4. RESOLUTION
+# 4. RÉSOLUTION
 # ==========================================
 
 st.divider()
 
-if st.button("🚀 RÉSOUDRE LE PROBLÈME", type="primary"):
+if st.button("▶️ RÉSOUDRE LE PROBLÈME", type="primary"):
 
     if any(a == 0 and b == 0 for a, b, signe, d in contraintes):
 
@@ -278,15 +280,12 @@ if st.button("🚀 RÉSOUDRE LE PROBLÈME", type="primary"):
             expression = a*x + b*y
 
             if signe == "<=":
-
                 probleme += expression <= d
 
             elif signe == ">=":
-
                 probleme += expression >= d
 
             else:
-
                 probleme += expression == d
 
         # Résolution
@@ -297,7 +296,7 @@ if st.button("🚀 RÉSOUDRE LE PROBLÈME", type="primary"):
 
         statut = pulp.LpStatus[probleme.status]
 
-        st.header("4. Résultats de la résolution")
+        st.header("📊 4. Résultats de la résolution")
 
         if statut == "Optimal":
 
@@ -317,7 +316,7 @@ if st.button("🚀 RÉSOUDRE LE PROBLÈME", type="primary"):
             # 5. TABLEAU DES SOMMETS
             # ==================================
 
-            st.header("5. Sommets de la région réalisable")
+            st.header("📍 5. Sommets de la région réalisable")
 
             sommets = calculer_sommets(contraintes)
 
@@ -358,7 +357,7 @@ if st.button("🚀 RÉSOUDRE LE PROBLÈME", type="primary"):
             # 6. GRAPHIQUE
             # ==================================
 
-            st.header("6. Représentation graphique")
+            st.header("📈 6. Représentation graphique")
 
             fig, ax = plt.subplots(figsize=(10, 7))
 
@@ -378,15 +377,12 @@ if st.button("🚀 RÉSOUDRE LE PROBLÈME", type="primary"):
                 expression = a*X + b*Y
 
                 if signe == "<=":
-
                     zone &= expression <= d + 1e-8
 
                 elif signe == ">=":
-
                     zone &= expression >= d - 1e-8
 
                 else:
-
                     zone &= np.abs(expression-d) < 0.02
 
             # Affichage de la région réalisable
@@ -500,10 +496,10 @@ if st.button("🚀 RÉSOUDRE LE PROBLÈME", type="primary"):
             plt.close(fig)
 
             # ==================================
-            # 7. VERIFICATION DES CONTRAINTES
+            # 7. VÉRIFICATION DES CONTRAINTES
             # ==================================
 
-            st.header("7. Vérification des contraintes")
+            st.header("🔎 7. Vérification des contraintes")
 
             resultats = verifier_contraintes(
                 xv,
@@ -521,7 +517,7 @@ if st.button("🚀 RÉSOUDRE LE PROBLÈME", type="primary"):
             # 8. CONCLUSION
             # ==================================
 
-            st.header("8. Conclusion")
+            st.header("🏆 8. Conclusion")
 
             st.success(
                 f"La solution optimale est x = {xv:.4f}, "
@@ -565,7 +561,7 @@ if st.button("🚀 RÉSOUDRE LE PROBLÈME", type="primary"):
 
 st.divider()
 
-with st.expander("À propos de l'application"):
+with st.expander("ℹ️ À propos de l'application"):
 
     st.write("""
     **Projet : Approche Graphique**
